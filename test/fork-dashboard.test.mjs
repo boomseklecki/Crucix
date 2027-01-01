@@ -50,6 +50,28 @@ describe('fork dashboard', () => {
     assert.ok(panel('Market', 'https://example.com/m/1').includes('<a href="https://example.com/m/1"'));
   });
 
+  it('escapes the globe hover labels, which globe.gl writes to innerHTML', () => {
+    const lines = page.split('\n');
+    const helpers = ['const ESC_MAP=', 'function esc(']
+      .map(start => lines.find(line => line.startsWith(start))).join('\n');
+    const label = (name) => {
+      const found = lines.map(line => line.trim()).filter(line => line.startsWith(`.${name}(`));
+      assert.equal(found.length, 1, `expected one .${name}() call`);
+      return new Function(`${helpers}; return ${found[0].slice(name.length + 1)};`)();
+    };
+    const hostile = '<img src=x onerror=alert(1)>';
+    const shown = '&lt;img src=x onerror=alert(1)&gt;';
+
+    const point = label('pointLabel');
+    assert.equal(point({ popHead: hostile, popMeta: hostile }),
+      `<b>${shown}</b><br><span style="opacity:0.7">${shown}</span>`);
+    assert.equal(point({}), '<b></b><br><span style="opacity:0.7"></span>');
+
+    const arc = label('arcLabel');
+    assert.equal(arc({ label: hostile }), shown);
+    assert.equal(arc({}), '');
+  });
+
   it('registers the prediction source in the sweep', () => {
     assert.match(read('../apis/briefing.mjs'), /runSource\('Prediction', prediction\)/);
   });
