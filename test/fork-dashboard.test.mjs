@@ -25,6 +25,31 @@ describe('fork dashboard', () => {
     assert.deepEqual(at, [...at].sort((a, b) => a - b));
   });
 
+  it('shows a hostile market title as text and drops a link that is not http', () => {
+    const source = ['const ESC_MAP=', 'function esc(', 'function safeExternalUrl(']
+      .map(start => page.split('\n').find(line => line.startsWith(start)))
+      .join('\n') + page.slice(page.indexOf('function buildPredPanel()'), page.indexOf('function renderGlossary()'));
+    const build = new Function('D', 'location', `${source}; return buildPredPanel();`);
+    const panel = (title, url) => build(
+      { prediction: { polymarket: [{ title, url, yesPct: 50, volume24h: 1, source: 'PM' }] } },
+      { href: 'http://localhost:3117/' },
+    );
+
+    const title = '<img src=x onerror=alert(1)>';
+    assert.ok(panel(title, null).includes('&lt;img src=x onerror=alert(1)&gt;'));
+    for (const html of [panel(title, null), panel(title.slice(0, -1), null)]) {
+      assert.equal(html.includes('<img'), false);
+    }
+
+    for (const url of ['javascript:alert(1)', ' JavaScript:alert(1)', 'data:text/html,x']) {
+      const html = panel('Market', url);
+      assert.equal(html.includes('<a '), false, `${url} became a link`);
+      assert.ok(html.includes('Market'));
+    }
+    assert.equal(panel('Market', 'https://example.com/"onmouseover="alert(1)').includes('"onmouseover'), false);
+    assert.ok(panel('Market', 'https://example.com/m/1').includes('<a href="https://example.com/m/1"'));
+  });
+
   it('registers the prediction source in the sweep', () => {
     assert.match(read('../apis/briefing.mjs'), /runSource\('Prediction', prediction\)/);
   });
