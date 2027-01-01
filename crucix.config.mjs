@@ -8,10 +8,12 @@ export default {
   refreshIntervalMinutes: parseInt(process.env.REFRESH_INTERVAL_MINUTES) || 15,
 
   llm: {
-    provider: process.env.LLM_PROVIDER || null, // anthropic | openai | gemini | codex | openrouter | minimax | mistral | ollama | grok
+    provider: process.env.LLM_PROVIDER || null, // anthropic | openai | gemini | codex | openrouter | minimax | mistral | ollama | grok | openai-compatible
     apiKey: process.env.LLM_API_KEY || null,
     model: process.env.LLM_MODEL || null,
     baseUrl: process.env.OLLAMA_BASE_URL || null,
+    compatibleBaseUrl: process.env.LLM_BASE_URL || null, // openai-compatible only
+    reasoning: process.env.LLM_REASONING || null, // openai-compatible only: "off" skips hidden reasoning
   },
 
   telegram: {

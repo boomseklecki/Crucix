@@ -222,7 +222,7 @@ These three unlock the most valuable economic and satellite data. Each takes abo
 
 ### LLM Provider (optional, for AI-enhanced ideas)
 
-Set `LLM_PROVIDER` to one of: `anthropic`, `openai`, `gemini`, `codex`, `openrouter`, `minimax`, `mistral`, `grok`
+Set `LLM_PROVIDER` to one of: `anthropic`, `openai`, `gemini`, `codex`, `openrouter`, `minimax`, `mistral`, `grok`, `openai-compatible`
 
 | Provider | Key Required | Default Model |
 |----------|-------------|---------------|
@@ -234,8 +234,21 @@ Set `LLM_PROVIDER` to one of: `anthropic`, `openai`, `gemini`, `codex`, `openrou
 | `minimax` | `LLM_API_KEY` | MiniMax-M2.5 |
 | `mistral` | `LLM_API_KEY` | mistral-large-latest |
 | `grok` | `LLM_API_KEY` | grok-4-latest |
+| `openai-compatible` | `LLM_MODEL`; `LLM_API_KEY` if the server wants one | none |
 
 For Codex, run `npx @openai/codex login` to authenticate via your ChatGPT subscription.
+
+For a model on your own machine, use `openai-compatible` with any server that has a Chat Completions API (LM Studio, vLLM, llama.cpp):
+
+```env
+LLM_PROVIDER=openai-compatible
+LLM_BASE_URL=http://localhost:1234/v1
+LLM_MODEL=your-model-name
+LLM_API_KEY=
+LLM_REASONING=off
+```
+
+`LLM_API_KEY` is sent only if you set it. `LLM_REASONING=off` matters for models that reason before they answer: the reasoning counts against the output limit, and some use all of it and return nothing. This provider waits up to 290 seconds for an answer, because the model may have to load first. If the server is off or the model fails, the sweep carries on without ideas and alerts use the built-in rules.
 
 ### Telegram Bot + Alerts (optional)
 
@@ -309,6 +322,7 @@ crucix/
 │   │   ├── openai.mjs         # GPT
 │   │   ├── gemini.mjs         # Gemini
 │   │   ├── grok.mjs           # Grok
+│   │   ├── openai-compatible.mjs  # A server you run yourself (LM Studio, vLLM, llama.cpp)
 │   │   ├── openrouter.mjs     # OpenRouter (Unified API)
 │   │   ├── codex.mjs          # Codex (ChatGPT subscription)
 │   │   ├── minimax.mjs        # MiniMax (M2.5, 204K context)
@@ -414,9 +428,11 @@ All settings are in `.env` with sensible defaults:
 |----------|---------|-------------|
 | `PORT` | `3117` | Dashboard server port |
 | `REFRESH_INTERVAL_MINUTES` | `15` | Auto-refresh interval |
-| `LLM_PROVIDER` | disabled | `anthropic`, `openai`, `gemini`, `codex`, `openrouter`, `minimax`, `mistral`, or `grok` |
+| `LLM_PROVIDER` | disabled | `anthropic`, `openai`, `gemini`, `codex`, `openrouter`, `minimax`, `mistral`, `grok`, or `openai-compatible` |
 | `LLM_API_KEY` | — | API key (not needed for codex) |
 | `LLM_MODEL` | per-provider default | Override model selection |
+| `LLM_BASE_URL` | `http://localhost:1234/v1` | Server address, `openai-compatible` only |
+| `LLM_REASONING` | model's own | `off` skips hidden reasoning, `openai-compatible` only |
 | `TELEGRAM_BOT_TOKEN` | disabled | For Telegram alerts + bot commands |
 | `TELEGRAM_CHAT_ID` | — | Your Telegram chat ID |
 | `TELEGRAM_CHANNELS` | — | Extra channel IDs to monitor (comma-separated) |
