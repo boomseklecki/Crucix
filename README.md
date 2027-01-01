@@ -126,9 +126,9 @@ A self-contained Jarvis-style HUD with:
 - **Leverageable ideas** — AI-generated trade ideas (with LLM) or signal-correlated ideas (without)
 
 ### Performance Modes
-The `PERF HIGH` / `PERF LOW` button in the top bar only changes rendering behavior - it does **not** remove data sources or reduce sweep coverage.
+The `VISUALS FULL` / `VISUALS LITE` button in the top bar only changes rendering behavior - it does **not** remove data sources or reduce sweep coverage.
 
-When you switch to **PERF LOW**, the dashboard:
+When you switch to **VISUALS LITE**, the dashboard:
 - Disables decorative background effects such as the radial/grid overlays and scanlines
 - Removes expensive blur/backdrop-filter effects on panels and overlays
 - Stops non-essential animations like the logo ring blink, conflict rings, and corridor flow effects
@@ -136,7 +136,7 @@ When you switch to **PERF LOW**, the dashboard:
 - Converts the horizontal news ticker and OSINT stream into static, scrollable lists instead of continuously animated marquees
 
 Mobile-specific behavior:
-- On mobile, `PERF LOW` also forces the dashboard into **flat map mode** if you are currently on the globe
+- On mobile, `VISUALS LITE` also forces the dashboard into **flat map mode** if you are currently on the globe
 - Future mobile loads will continue to start flat while low-perf mode is enabled
 
 The preference is saved in browser local storage, so the UI will remember your last setting.
@@ -186,10 +186,10 @@ Alerts are delivered as rich embeds with color-coded sidebars: red for FLASH, ye
 **Optional dependency:** The full bot requires `discord.js`. Install it with `npm install discord.js`. If it's not installed, Crucix automatically falls back to webhook-only mode.
 
 ### Optional LLM Layer
-Connect any of 6 LLM providers for enhanced analysis:
+Connect any of 8 LLM providers for enhanced analysis:
 - **AI trade ideas** — quantitative analyst producing 5-8 actionable ideas citing specific data
 - **Smarter alert evaluation** — LLM classifies signals into FLASH/PRIORITY/ROUTINE tiers with cross-domain correlation and confidence scoring
-- Providers: Anthropic Claude, OpenAI, Google Gemini, OpenRouter (Unified API), OpenAI Codex (ChatGPT subscription), MiniMax, Mistral
+- Providers: Anthropic Claude, OpenAI, Google Gemini, OpenRouter (Unified API), OpenAI Codex (ChatGPT subscription), MiniMax, Mistral, Grok
 - Graceful fallback — when LLM is unavailable, a rule-based engine takes over alert evaluation. LLM failures never crash the sweep cycle.
 
 ---
@@ -222,7 +222,7 @@ These three unlock the most valuable economic and satellite data. Each takes abo
 
 ### LLM Provider (optional, for AI-enhanced ideas)
 
-Set `LLM_PROVIDER` to one of: `anthropic`, `openai`, `gemini`, `codex`, `openrouter`, `minimax`, `mistral`
+Set `LLM_PROVIDER` to one of: `anthropic`, `openai`, `gemini`, `codex`, `openrouter`, `minimax`, `mistral`, `grok`, `openai-compatible`
 
 | Provider | Key Required | Default Model |
 |----------|-------------|---------------|
@@ -233,8 +233,22 @@ Set `LLM_PROVIDER` to one of: `anthropic`, `openai`, `gemini`, `codex`, `openrou
 | `codex` | None (uses `~/.codex/auth.json`) | gpt-5.3-codex |
 | `minimax` | `LLM_API_KEY` | MiniMax-M2.5 |
 | `mistral` | `LLM_API_KEY` | mistral-large-latest |
+| `grok` | `LLM_API_KEY` | grok-4-latest |
+| `openai-compatible` | `LLM_MODEL`; `LLM_API_KEY` if the server wants one | none |
 
 For Codex, run `npx @openai/codex login` to authenticate via your ChatGPT subscription.
+
+For a model on your own machine, use `openai-compatible` with any server that has a Chat Completions API (LM Studio, vLLM, llama.cpp):
+
+```env
+LLM_PROVIDER=openai-compatible
+LLM_BASE_URL=http://localhost:1234/v1
+LLM_MODEL=your-model-name
+LLM_API_KEY=
+LLM_REASONING=off
+```
+
+`LLM_API_KEY` is sent only if you set it. `LLM_REASONING=off` matters for models that reason before they answer: the reasoning counts against the output limit, and some use all of it and return nothing. This provider waits up to 290 seconds for an answer, because the model may have to load first. If the server is off or the model fails, the sweep carries on without ideas and alerts use the built-in rules.
 
 ### Telegram Bot + Alerts (optional)
 
@@ -302,11 +316,13 @@ crucix/
 │       └── jarvis.html        # Self-contained Jarvis HUD
 │
 ├── lib/
-│   ├── llm/                   # LLM abstraction (5 providers, raw fetch, no SDKs)
+│   ├── llm/                   # LLM abstraction (8 providers, raw fetch, no SDKs)
 │   │   ├── provider.mjs       # Base class
 │   │   ├── anthropic.mjs      # Claude
 │   │   ├── openai.mjs         # GPT
 │   │   ├── gemini.mjs         # Gemini
+│   │   ├── grok.mjs           # Grok
+│   │   ├── openai-compatible.mjs  # A server you run yourself (LM Studio, vLLM, llama.cpp)
 │   │   ├── openrouter.mjs     # OpenRouter (Unified API)
 │   │   ├── codex.mjs          # Codex (ChatGPT subscription)
 │   │   ├── minimax.mjs        # MiniMax (M2.5, 204K context)
@@ -412,9 +428,11 @@ All settings are in `.env` with sensible defaults:
 |----------|---------|-------------|
 | `PORT` | `3117` | Dashboard server port |
 | `REFRESH_INTERVAL_MINUTES` | `15` | Auto-refresh interval |
-| `LLM_PROVIDER` | disabled | `anthropic`, `openai`, `gemini`, `codex`, `openrouter`, `minimax`, or `mistral` |
+| `LLM_PROVIDER` | disabled | `anthropic`, `openai`, `gemini`, `codex`, `openrouter`, `minimax`, `mistral`, `grok`, or `openai-compatible` |
 | `LLM_API_KEY` | — | API key (not needed for codex) |
 | `LLM_MODEL` | per-provider default | Override model selection |
+| `LLM_BASE_URL` | `http://localhost:1234/v1` | Server address, `openai-compatible` only |
+| `LLM_REASONING` | model's own | `off` skips hidden reasoning, `openai-compatible` only |
 | `TELEGRAM_BOT_TOKEN` | disabled | For Telegram alerts + bot commands |
 | `TELEGRAM_CHAT_ID` | — | Your Telegram chat ID |
 | `TELEGRAM_CHANNELS` | — | Extra channel IDs to monitor (comma-separated) |
@@ -539,6 +557,18 @@ For contribution guidelines, review expectations, and source-add rules, see `CON
 For partnerships, integrations, or other non-issue inquiries, you can reach me at `celesthioailabs@gmail.com`.
 
 For bugs and feature requests, please use GitHub Issues so discussion stays visible and actionable.
+
+---
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=calesthio%2FCrucix&type=date&legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/image?repos=calesthio/Crucix&type=date&theme=dark&legend=top-left" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/image?repos=calesthio/Crucix&type=date&legend=top-left" />
+    <img alt="Star History Chart" src="https://api.star-history.com/image?repos=calesthio/Crucix&type=date&legend=top-left" />
+  </picture>
+</a>
 
 ---
 

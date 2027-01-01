@@ -571,6 +571,19 @@ export async function synthesize(data) {
     timestamp: yfData.summary?.timestamp || null,
   };
 
+  const yfGold = yfQuotes['GC=F'];
+  const yfSilver = yfQuotes['SI=F'];
+  const metals = {
+    gold: yfGold?.price,
+    goldChange: yfGold?.change,
+    goldChangePct: yfGold?.changePct,
+    goldRecent: yfGold?.history?.map(h => h.close) || [],
+    silver: yfSilver?.price,
+    silverChange: yfSilver?.change,
+    silverChangePct: yfSilver?.changePct,
+    silverRecent: yfSilver?.history?.map(h => h.close) || [],
+  };
+
   // Override stale EIA prices with live Yahoo Finance data if available
   const yfWti = yfQuotes['CL=F'];
   const yfBrent = yfQuotes['BZ=F'];
@@ -604,7 +617,7 @@ export async function synthesize(data) {
     },
     sdr: { total: sdrNet.totalReceivers || 0, online: sdrNet.online || 0, zones: sdrZones },
     tg: { posts: tgData.totalPosts || 0, urgent: tgUrgent, topPosts: tgTop },
-    who, fred, energy, bls, treasury, gscpi, defense, noaa, epa, acled, gdelt, space, health, news,
+    who, fred, energy, metals, bls, treasury, gscpi, defense, noaa, epa, acled, gdelt, space, health, news,
     markets, // Live Yahoo Finance market data
     prediction, // Polymarket + Kalshi prediction market probabilities
     ideas: [], ideasSource: 'disabled',
@@ -719,7 +732,14 @@ async function cliInject() {
   }
   console.log(`Generated ${V2.ideas.length} leverageable ideas`);
 
-  const json = JSON.stringify(V2);
+  // Feed text (RSS titles, Telegram posts, GDELT headlines) lands verbatim in this
+  // blob. Inside a <script> element the HTML parser still honours `</script` and
+  // `<!--`, so an upstream item containing either would terminate the script block
+  // and let the remainder of the item be parsed as markup. Neutralize both with
+  // JS string escapes that JSON.parse-equivalent semantics leave unchanged.
+  const json = JSON.stringify(V2)
+    .replace(/<\/(script)/gi, '<\\/$1')
+    .replace(/<!--/g, '<\\u0021--');
   console.log('\n--- Synthesis ---');
   console.log('Size:', json.length, 'bytes | Air:', V2.air.length, '| Thermal:', V2.thermal.length,
     '| News:', V2.news.length, '| Ideas:', V2.ideas.length, '| Sources:', V2.health.length);

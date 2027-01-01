@@ -71,7 +71,7 @@ if (telegramAlerter.isConfigured) {
       `Sources: ${sourcesOk}/${sourcesTotal} OK${sourcesFailed > 0 ? ` (${sourcesFailed} failed)` : ''}`,
       `LLM: ${llmStatus}`,
       `SSE clients: ${sseClients.size}`,
-      `Dashboard: http://localhost:${config.port}`,
+      `Dashboard: ${config.publicUrl || `http://localhost:${config.port}`}`,
     ].join('\n');
   });
 
@@ -87,6 +87,7 @@ if (telegramAlerter.isConfigured) {
 
     const tg = currentData.tg || {};
     const energy = currentData.energy || {};
+    const metals = currentData.metals || {};
     const delta = memory.getLastDelta();
     const ideas = (currentData.ideas || []).slice(0, 3);
 
@@ -106,9 +107,10 @@ if (telegramAlerter.isConfigured) {
     // Key metrics
     const vix = currentData.fred?.find(f => f.id === 'VIXCLS');
     const hy = currentData.fred?.find(f => f.id === 'BAMLH0A0HYM2');
-    if (vix || energy.wti) {
+    if (vix || energy.wti || metals.gold || metals.silver) {
       sections.push(`📊 VIX: ${vix?.value || '--'} | WTI: $${energy.wti || '--'} | Brent: $${energy.brent || '--'}`);
-      if (hy) sections.push(`   HY Spread: ${hy.value} | NatGas: $${energy.natgas || '--'}`);
+      sections.push(`   Gold: $${metals.gold || '--'} | Silver: $${metals.silver || '--'}${hy ? ` | HY Spread: ${hy.value}` : ''}`);
+      sections.push(`   NatGas: $${energy.natgas || '--'}`);
       sections.push('');
     }
 
@@ -167,7 +169,7 @@ if (discordAlerter.isConfigured) {
       `Sources: ${sourcesOk}/${sourcesTotal} OK${sourcesFailed > 0 ? ` (${sourcesFailed} failed)` : ''}`,
       `LLM: ${llmStatus}`,
       `SSE clients: ${sseClients.size}`,
-      `Dashboard: http://localhost:${config.port}`,
+      `Dashboard: ${config.publicUrl || `http://localhost:${config.port}`}`,
     ].join('\n');
   });
 
@@ -182,6 +184,7 @@ if (discordAlerter.isConfigured) {
 
     const tg = currentData.tg || {};
     const energy = currentData.energy || {};
+    const metals = currentData.metals || {};
     const delta = memory.getLastDelta();
     const ideas = (currentData.ideas || []).slice(0, 3);
 
@@ -194,9 +197,10 @@ if (discordAlerter.isConfigured) {
 
     const vix = currentData.fred?.find(f => f.id === 'VIXCLS');
     const hy = currentData.fred?.find(f => f.id === 'BAMLH0A0HYM2');
-    if (vix || energy.wti) {
+    if (vix || energy.wti || metals.gold || metals.silver) {
       sections.push(`📊 VIX: ${vix?.value || '--'} | WTI: $${energy.wti || '--'} | Brent: $${energy.brent || '--'}`);
-      if (hy) sections.push(`   HY Spread: ${hy.value} | NatGas: $${energy.natgas || '--'}`);
+      sections.push(`   Gold: $${metals.gold || '--'} | Silver: $${metals.silver || '--'}${hy ? ` | HY Spread: ${hy.value}` : ''}`);
+      sections.push(`   NatGas: $${energy.natgas || '--'}`);
       sections.push('');
     }
 
@@ -372,6 +376,13 @@ async function runSweepCycle() {
       }
     }
 
+    // 7. Post actionable ideas to Discord (HIGH confidence, short horizon, Kalshi-style)
+    if (discordAlerter.isConfigured && synthesized.ideas?.length > 0) {
+      discordAlerter.sendActionableIdeas(synthesized.ideas).catch(err => {
+        console.error('[Crucix] Discord idea alert error:', err.message);
+      });
+    }
+
     // Prune old alerted signals
     memory.pruneAlertedSignals();
 
@@ -400,7 +411,7 @@ async function start() {
   console.log(`
   ╔══════════════════════════════════════════════╗
   ║           CRUCIX INTELLIGENCE ENGINE         ║
-  ║          Local Palantir · 26 Sources         ║
+  ║          Local Palantir · 30 Sources         ║
   ╠══════════════════════════════════════════════╣
   ║  Dashboard:  http://localhost:${port}${' '.repeat(14 - String(port).length)}║
   ║  Health:     http://localhost:${port}/api/health${' '.repeat(4 - String(port).length)}║
