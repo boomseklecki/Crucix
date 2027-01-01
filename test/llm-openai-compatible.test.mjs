@@ -123,6 +123,49 @@ describe('OpenAICompatibleProvider', () => {
   });
 });
 
+describe('alerts written by a model', () => {
+  // Telegram rejects a whole message over one unpaired markup character.
+  const answer = {
+    shouldAlert: true, tier: 'PRIORITY', confidence: 'HIGH',
+    headline: 'Strike reported by example_channel',
+    reason: 'Only example_channel has it [unconfirmed',
+    crossCorrelation: 'osint * energy',
+    actionable: 'Watch `wti',
+    signals: ['wti_price', { key: 'vix', change: 8 }, 3],
+  };
+
+  // Telegram's legacy Markdown: a backslash escapes outside an entity only, and an
+  // entity runs to its next closing character. Returns the text shown, or throws.
+  function render(text) {
+    let shown = '';
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (c === '\\' && '_*`['.includes(text[i + 1])) { shown += text[++i]; continue; }
+      if (!'_*`['.includes(c)) { shown += c; continue; }
+      const end = text.indexOf(c === '[' ? ']' : c, i + 1);
+      if (end < 0) throw new Error(`can't find end of the entity starting at ${i}`);
+      shown += text.slice(i + 1, end);
+      i = end;
+    }
+    return shown;
+  }
+
+  it('sends every field as the model wrote it, whatever its type', () => {
+    const shown = render(new TelegramAlerter({ botToken: 'REDACTED', chatId: '1' })
+      ._formatTieredAlert(answer, { summary: { direction: 'mixed' } }, 'PRIORITY'));
+    for (const field of ['headline', 'reason', 'crossCorrelation', 'actionable']) {
+      assert.ok(shown.includes(answer[field]), `${field} is not shown intact:\n${shown}`);
+    }
+    assert.match(shown, /• wti_price\n• \{"key":"vix","change":8\}\n• 3\n/);
+  });
+
+  it('copes with a signals field that is not a list', () => {
+    const text = new TelegramAlerter({ botToken: 'REDACTED', chatId: '1' })
+      ._formatTieredAlert({ ...answer, signals: 'vix' }, { summary: { direction: 'mixed' } }, 'PRIORITY');
+    assert.equal(text.includes('*Signals:*'), false);
+  });
+});
+
 describe('when the local model fails', () => {
   const delta = {
     summary: { totalChanges: 5, criticalChanges: 0, direction: 'mixed' },
